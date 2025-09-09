@@ -1,8 +1,8 @@
 use crate::output::CellOutput;
+use iced::widget::text_editor;
 
-#[derive(Clone)]
 pub struct CodeCell {
-    code: String,
+    content: text_editor::Content,
     output: Option<CellOutput>,
     is_running: bool,
 }
@@ -10,18 +10,22 @@ pub struct CodeCell {
 impl CodeCell {
     pub fn new() -> Self {
         Self {
-            code: String::new(),
+            content: text_editor::Content::new(),
             output: None,
             is_running: false,
         }
     }
 
     pub fn get_code(&self) -> String {
-        self.code.clone()
+        self.content.text()
     }
 
-    pub fn set_code(&mut self, code: String) {
-        self.code = code;
+    pub fn get_content(&self) -> &text_editor::Content {
+        &self.content
+    }
+
+    pub fn get_content_mut(&mut self) -> &mut text_editor::Content {
+        &mut self.content
     }
 
     pub fn set_output(&mut self, output: CellOutput) {

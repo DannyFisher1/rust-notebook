@@ -15,13 +15,7 @@ impl Default for AppTheme {
 impl From<AppTheme> for Theme {
     fn from(theme: AppTheme) -> Self {
         match theme {
-            AppTheme::Dark => Theme::custom_with_fn("Dark", |_theme| iced::theme::Palette {
-                background: Color::from_rgb(0.08, 0.09, 0.11), // Very dark blue-gray
-                text: Color::from_rgb(0.95, 0.96, 0.98),       // Almost white
-                primary: Color::from_rgb(0.25, 0.65, 0.85),    // Bright blue
-                success: Color::from_rgb(0.22, 0.75, 0.52),    // Green
-                danger: Color::from_rgb(0.89, 0.36, 0.40),     // Red
-            }),
+            AppTheme::Dark => Theme::Dark,
             AppTheme::Light => Theme::Light,
         }
     }

@@ -1,9 +1,13 @@
-use iced::widget::{button, column, container, row, scrollable, text, text_input};
-use iced::{Alignment, Application, Command, Element, Length, Theme, Color, Background, Border};
+use iced::widget::{button, column, container, row, scrollable, text, text_editor};
+use iced::{Alignment, Application, Command, Element, Length, Theme, Event, Subscription};
+use iced::keyboard::{Key, Modifiers};
 use std::sync::{Arc, Mutex};
 
 use crate::code_cell::CodeCell;
 use crate::python_env::PythonEnvironment;
+use crate::style::NotebookStyle;
+use crate::syntax_highlighter::SyntaxHighlighter;
+use crate::code_editor::code_editor;
 
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -11,17 +15,21 @@ pub enum Message {
     RunCell(usize),
     RunAllCells,
     DeleteCell(usize),
-    UpdateCellContent(usize, String),
+    EditCell(usize, text_editor::Action),
     SaveNotebook,
     LoadNotebook,
     NotebookSaved(Result<(), String>),
     NotebookLoaded(Result<(), String>),
     CellExecuted(usize, Result<String, String>),
+    KeyPressed(Key, Modifiers),
+    EventOccurred(Event),
 }
 
 pub struct Notebook {
     python_env: Arc<Mutex<PythonEnvironment>>,
     cells: Vec<CodeCell>,
+    focused_cell: Option<usize>,
+    syntax_highlighter: SyntaxHighlighter,
 }
 
 impl Application for Notebook {
@@ -42,6 +50,8 @@ impl Application for Notebook {
             Self {
                 python_env: Arc::new(Mutex::new(python_env)),
                 cells: vec![CodeCell::new()],
+                focused_cell: Some(0),
+                syntax_highlighter: SyntaxHighlighter::new(),
             },
             Command::none(),
         )
@@ -55,6 +65,7 @@ impl Application for Notebook {
         match message {
             Message::AddCell => {
                 self.cells.push(CodeCell::new());
+                self.focused_cell = Some(self.cells.len() - 1);
                 Command::none()
             }
             Message::RunCell(index) => {
@@ -118,11 +129,33 @@ impl Application for Notebook {
                 }
                 Command::none()
             }
-            Message::UpdateCellContent(index, content) => {
+            Message::EditCell(index, action) => {
                 if let Some(cell) = self.cells.get_mut(index) {
-                    cell.set_code(content);
+                    cell.get_content_mut().perform(action);
+                    self.focused_cell = Some(index);
                 }
                 Command::none()
+            }
+            Message::KeyPressed(key, modifiers) => {
+                match key {
+                    Key::Named(iced::keyboard::key::Named::Enter) if modifiers.shift() => {
+                        // Shift+Enter to run current cell
+                        if let Some(focused_cell) = self.focused_cell {
+                            self.update(Message::RunCell(focused_cell))
+                        } else {
+                            Command::none()
+                        }
+                    }
+                    _ => Command::none(),
+                }
+            }
+            Message::EventOccurred(event) => {
+                match event {
+                    Event::Keyboard(iced::keyboard::Event::KeyPressed { key, modifiers, .. }) => {
+                        self.update(Message::KeyPressed(key, modifiers))
+                    }
+                    _ => Command::none(),
+                }
             }
             Message::SaveNotebook => {
                 // For now, just return success without actual file operations
@@ -143,53 +176,50 @@ impl Application for Notebook {
         let header = self.view_header();
         let cells = self.view_cells();
         
-        // Main container with padding
+        // Main container with minimal padding
         let content = column![header, cells]
             .width(Length::Fill)
-            .spacing(24)
-            .padding(20);
+            .spacing(0)
+            .padding([8, 0]);
 
         scrollable(content).into()
     }
 
     fn theme(&self) -> Theme {
-        Theme::Light
+        crate::style::AppTheme::Dark.into()
+    }
+
+    fn subscription(&self) -> Subscription<Message> {
+        iced::event::listen().map(Message::EventOccurred)
     }
 }
 
 impl Notebook {
     fn view_header(&self) -> Element<Message> {
-        let title = text("Notebook").size(28);
-
         let python_status = {
             let python_ready = self.python_env.lock().unwrap().is_ready();
             if python_ready {
-                text("● Python").size(12)
+                text("●").size(10).style(NotebookStyle::SUCCESS)
             } else {
-                text("● No Python").size(12)
+                text("●").size(10).style(NotebookStyle::ERROR)
             }
         };
 
-        let add_cell_button = button(text("+ Code").size(13))
-            .on_press(Message::AddCell);
-
-        let run_all_button = button(text("Run All").size(13))
-            .on_press(Message::RunAllCells);
+        let add_cell_button = button(text("+").size(16))
+            .on_press(Message::AddCell)
+            .padding([4, 8]);
 
         let header_row = row![
-            title,
             iced::widget::Space::with_width(Length::Fill),
             python_status,
-            iced::widget::Space::with_width(16),
+            iced::widget::Space::with_width(12),
             add_cell_button,
-            iced::widget::Space::with_width(8),
-            run_all_button
         ]
         .align_items(Alignment::Center);
 
         container(header_row)
             .width(Length::Fill)
-            .padding([16, 24])
+            .padding([4, 12])
             .into()
     }
 
@@ -203,89 +233,88 @@ impl Notebook {
 
         container(
             column(cells)
-                .spacing(16)
-                .width(Length::FillPortion(8))
+                .spacing(1)
+                .width(Length::Fill)
         )
         .width(Length::Fill)
-        .center_x()
-        .padding([0, 40])
+        .padding([0, 0])
         .into()
     }
 
-    fn view_cell(&self, index: usize, cell: &CodeCell) -> Element<Message> {
-        let cell_number = text(format!("[{}]", index + 1)).size(11);
+    fn view_cell<'a>(&'a self, index: usize, cell: &'a CodeCell) -> Element<'a, Message> {
+        // Execution indicator
+        let exec_indicator = if cell.is_running() {
+            container(
+                text("●").size(8).style(NotebookStyle::WARNING)
+            )
+            .width(24)
+            .center_x()
+        } else {
+            container(
+                text(format!("{}", index + 1)).size(10).style(NotebookStyle::TEXT_SECONDARY)
+            )
+            .width(24)
+            .center_x()
+        };
 
-        // Code input 
-        let code_input = text_input("# Enter Python code here", &cell.get_code())
-            .on_input(move |content| Message::UpdateCellContent(index, content))
-            .font(iced::Font::MONOSPACE)
-            .size(13)
-            .padding(12);
+        // Code input with syntax highlighting
+        let code_input = code_editor(
+            cell.get_content(),
+            move |action| Message::EditCell(index, action),
+            &self.syntax_highlighter,
+        );
 
-        // Controls
-        let run_button = button(text("Run").size(12))
-            .on_press(Message::RunCell(index));
+        // Run button
+        let run_button = button(text("▶").size(12))
+            .on_press(Message::RunCell(index))
+            .padding([4, 8]);
 
-        let delete_button = button(text("×").size(16))
-            .on_press(Message::DeleteCell(index));
-
-        // Build cell layout
+        // Input row with minimal styling
         let input_row = row![
-            container(cell_number).width(40),
-            iced::widget::Space::with_width(8),
-            code_input,
-            iced::widget::Space::with_width(8),
+            exec_indicator,
+            container(code_input)
+                .width(Length::Fill)
+                .padding([4, 8]),
             run_button,
-            delete_button
         ]
-        .align_items(Alignment::Center);
+        .align_items(Alignment::Center)
+        .padding([4, 8]);
 
         let mut cell_content = vec![input_row.into()];
 
         // Output display
         if let Some(output) = cell.get_output() {
             if !matches!(output, crate::output::CellOutput::Empty) {
-                let output_text = match output {
+                let (output_text, color) = match output {
                     crate::output::CellOutput::Text(content) => {
-                        text(content)
-                            .size(13)
-                            .font(iced::Font::MONOSPACE)
+                        (content.clone(), NotebookStyle::TEXT)
                     }
                     crate::output::CellOutput::Error(error) => {
-                        text(format!("Error: {}", error))
-                            .size(13)
-                            .font(iced::Font::MONOSPACE)
+                        (error.clone(), NotebookStyle::ERROR)
                     }
                     crate::output::CellOutput::Empty => {
-                        text("")
+                        (String::new(), NotebookStyle::TEXT)
                     }
                 };
 
-                let output_row = row![
-                    iced::widget::Space::with_width(48),
-                    container(output_text)
-                        .padding([8, 12])
-                        .width(Length::Fill)
-                ];
+                if !output_text.is_empty() {
+                    let output_display = row![
+                        iced::widget::Space::with_width(32),
+                        text(output_text)
+                            .size(13)
+                            .font(iced::Font::MONOSPACE)
+                            .style(color),
+                    ]
+                    .padding([4, 8, 8, 8]);
 
-                cell_content.push(iced::widget::Space::with_height(8).into());
-                cell_content.push(output_row.into());
+                    cell_content.push(output_display.into());
+                }
             }
         }
 
-        // Show running state
-        if cell.is_running() {
-            let running_indicator = row![
-                iced::widget::Space::with_width(48),
-                text("Running...").size(11)
-            ];
-            cell_content.push(iced::widget::Space::with_height(4).into());
-            cell_content.push(running_indicator.into());
-        }
-
-        container(column(cell_content))
+        column(cell_content)
             .width(Length::Fill)
-            .padding([12, 0])
+            .spacing(0)
             .into()
     }
 }

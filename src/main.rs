@@ -4,8 +4,12 @@ mod notebook;
 mod python_env;
 mod code_cell;
 mod output;
+mod style;
+mod syntax_highlighter;
+mod highlighted_text_input;
+mod code_editor;
 
-use notebook::{Notebook, Message};
+use notebook::Notebook;
 
 fn main() -> iced::Result {
     Notebook::run(Settings {
