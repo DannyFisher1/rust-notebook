@@ -1,0 +1,18 @@
+[package]
+name = "notebook-app"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+iced = { version = "0.12", features = ["tokio", "canvas", "advanced"] }
+iced_native = "0.10"
+iced_futures = "0.7"
+tokio = { version = "1.0", features = ["full"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+anyhow = "1.0"
+thiserror = "1.0"
+syntect = "5.0"  # For syntax highlighting
+directories = "5.0"  # For finding user directories
+rfd = "0.14"  # For file dialogs
+palette = "0.7"  # For advanced color manipulation
