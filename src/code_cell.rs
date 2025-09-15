@@ -5,6 +5,7 @@ pub struct CodeCell {
     content: text_editor::Content,
     output: Option<CellOutput>,
     is_running: bool,
+    execution_count: Option<usize>,
 }
 
 impl CodeCell {
@@ -13,6 +14,7 @@ impl CodeCell {
             content: text_editor::Content::new(),
             output: None,
             is_running: false,
+            execution_count: None,
         }
     }
 
@@ -27,6 +29,12 @@ impl CodeCell {
     pub fn get_content_mut(&mut self) -> &mut text_editor::Content {
         &mut self.content
     }
+
+    pub fn set_code(&mut self, text: String) {
+        self.content = text_editor::Content::with_text(&text);
+    }
+
+    
 
     pub fn set_output(&mut self, output: CellOutput) {
         self.output = Some(output);
@@ -46,5 +54,13 @@ impl CodeCell {
 
     pub fn get_output(&self) -> Option<&CellOutput> {
         self.output.as_ref()
+    }
+
+    pub fn set_execution_count(&mut self, count: usize) {
+        self.execution_count = Some(count);
+    }
+
+    pub fn get_execution_count(&self) -> Option<usize> {
+        self.execution_count
     }
 }

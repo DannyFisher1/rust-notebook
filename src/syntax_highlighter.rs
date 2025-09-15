@@ -1,8 +1,12 @@
-use iced::{Color, Font, widget::{text, column, row, text_editor}, Element};
+// FIX: Removed unused `text_editor` import
 use iced::advanced::text::Highlighter;
+use iced::{
+    Color, Element, Font,
+    widget::{column, row, text},
+};
 use syntect::easy::HighlightLines;
+use syntect::highlighting::{Style as SyntectStyle, ThemeSet};
 use syntect::parsing::SyntaxSet;
-use syntect::highlighting::{ThemeSet, Style as SyntectStyle};
 use syntect::util::LinesWithEndings;
 
 pub struct SyntaxHighlighter {
@@ -21,15 +25,16 @@ impl SyntaxHighlighter {
     }
 
     pub fn highlight_python<'a, Message: 'a>(&self, code: &str) -> Element<'a, Message> {
-        let python_syntax = self.syntax_set
+        let python_syntax = self
+            .syntax_set
             .find_syntax_by_extension("py")
             .unwrap_or_else(|| self.syntax_set.find_syntax_plain_text());
-        
+
         let theme = &self.theme_set.themes["base16-ocean.dark"];
         let mut highlighter = HighlightLines::new(python_syntax, theme);
-        
+
         let mut lines = Vec::new();
-        
+
         for line in LinesWithEndings::from(code) {
             if let Ok(ranges) = highlighter.highlight_line(line, &self.syntax_set) {
                 let mut line_elements = Vec::new();
@@ -40,7 +45,7 @@ impl SyntaxHighlighter {
                             .font(Font::MONOSPACE)
                             .size(14)
                             .style(color)
-                            .into()
+                            .into(),
                     );
                 }
                 if !line_elements.is_empty() {
@@ -53,11 +58,11 @@ impl SyntaxHighlighter {
                         .font(Font::MONOSPACE)
                         .size(14)
                         .style(Color::from_rgb(0.9, 0.9, 0.9))
-                        .into()
+                        .into(),
                 );
             }
         }
-        
+
         if lines.is_empty() {
             text("")
                 .font(Font::MONOSPACE)
@@ -100,16 +105,17 @@ impl Highlighter for SyntaxHighlighter {
     }
 
     fn highlight_line(&mut self, line: &str) -> Self::Iterator<'_> {
-        let python_syntax = self.syntax_set
+        let python_syntax = self
+            .syntax_set
             .find_syntax_by_extension("py")
             .unwrap_or_else(|| self.syntax_set.find_syntax_plain_text());
-        
+
         let theme = &self.theme_set.themes["base16-ocean.dark"];
         let mut highlighter = HighlightLines::new(python_syntax, theme);
-        
+
         let mut highlights = Vec::new();
         let mut char_offset = 0;
-        
+
         if let Ok(ranges) = highlighter.highlight_line(line, &self.syntax_set) {
             for (style, text_part) in ranges {
                 let color = syntect_to_iced_color(&style);
@@ -119,7 +125,7 @@ impl Highlighter for SyntaxHighlighter {
                 char_offset = end;
             }
         }
-        
+
         highlights.into_iter()
     }
 

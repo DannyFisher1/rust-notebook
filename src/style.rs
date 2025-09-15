@@ -35,6 +35,7 @@ impl NotebookStyle {
     pub const TEXT: Color = Color::from_rgb(0.95, 0.96, 0.98);
     pub const TEXT_SECONDARY: Color = Color::from_rgb(0.65, 0.67, 0.69);
     pub const BORDER: Color = Color::from_rgb(0.25, 0.27, 0.29);
+    pub const DANGER: Color = Color::from_rgb(0.89, 0.36, 0.40);
 
     pub fn background() -> Background {
         Background::Color(Self::BACKGROUND)
